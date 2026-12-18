@@ -5,7 +5,7 @@ import pygame
 
 from settings import (
     WIDTH, HEIGHT, FPS, TITLE, HIGHSCORE_FILE,
-    ENEMY_SPAWN_MS, START_LIVES, SCORE_PER_ENEMY,
+    LEVEL_RULES, POINTS_PER_LEVEL, START_LIVES, SCORE_PER_ENEMY,
     WHITE, YELLOW, RED, HUD_SHADE, GAME_OVER_SHADE,
 )
 from entities import Background, Player, Enemy
@@ -38,7 +38,6 @@ class Game:
         self.clock = pygame.time.Clock()
         self.font = pygame.font.Font(None, 32)
         self.big_font = pygame.font.Font(None, 72)
-        pygame.time.set_timer(SPAWN_ENEMY, ENEMY_SPAWN_MS)
         self.background = Background()
         # 밝은 배경 위에서도 글자가 보이도록 깔아 줄 반투명 어두운 막
         self.hud_shade = pygame.Surface((WIDTH, 44), pygame.SRCALPHA)
@@ -62,6 +61,19 @@ class Game:
         self.score = 0
         self.lives = START_LIVES
         self.game_over = False
+        self.level = 1
+        interval = 0 if self.on_title else LEVEL_RULES[0][0]
+        self.set_spawn_timer(interval)
+
+    def set_spawn_timer(self, interval):
+        pygame.time.set_timer(SPAWN_ENEMY, interval)
+        pygame.event.clear(SPAWN_ENEMY)
+
+    def update_level(self):
+        level = min(len(LEVEL_RULES), 1 + self.score // POINTS_PER_LEVEL)
+        if level != self.level:
+            self.level = level
+            self.set_spawn_timer(LEVEL_RULES[level - 1][0])
 
     # ---------------- 입력 ----------------
     def handle_events(self):
@@ -71,7 +83,8 @@ class Game:
             elif self.on_title:
                 self.handle_title_event(event)  # 시작 화면 입력은 여기서만 처리
             elif event.type == SPAWN_ENEMY and not self.game_over:
-                enemy = Enemy()
+                _, speed_min, speed_max = LEVEL_RULES[self.level - 1]
+                enemy = Enemy(speed_min, speed_max)
                 self.enemies.add(enemy)
                 self.all_sprites.add(enemy)
             elif event.type == pygame.KEYDOWN:
@@ -121,6 +134,7 @@ class Game:
 
         hits = pygame.sprite.groupcollide(self.enemies, self.bullets, True, True)
         self.score += len(hits) * SCORE_PER_ENEMY
+        self.update_level()
 
         # 적이 플레이어에 닿으면 그 적을 없애고 생명(self.lives)을 1 줄일 것.
         collided = pygame.sprite.spritecollide(self.player, self.enemies, True)
@@ -140,6 +154,7 @@ class Game:
     def end_game(self):
         """게임 오버 처리."""
         self.game_over = True
+        self.set_spawn_timer(0)
         if self.score > self.high_score:
             self.high_score = self.score
             save_high_score(self.high_score)
@@ -162,6 +177,10 @@ class Game:
         self.screen.blit(self.hud_shade, (0, 0))  # 점수·생명 글자 뒤 어두운 띠
         self.draw_text(f"LIVES: {self.lives}", self.font, WHITE, topright=(WIDTH - 10, 10))
         self.draw_text(f"SCORE: {self.score}", self.font, WHITE, topleft=(10, 10))
+        next_goal = "MAX"
+        if self.level < len(LEVEL_RULES):
+            next_goal = f"NEXT {self.level * POINTS_PER_LEVEL}"
+        self.draw_text(f"LV {self.level}  {next_goal}", self.font, YELLOW, midtop=(WIDTH // 2, 10))
         if self.game_over:
             self.draw_game_over()
         pygame.display.flip()
