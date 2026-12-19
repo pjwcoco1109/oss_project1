@@ -151,13 +151,17 @@ class Game:
             self.end_game()
            
 
+    def update_high_score(self):
+        """이번 점수가 최고 점수보다 높으면 최고 점수를 바꾸고 파일에 저장한다."""
+        if self.score > self.high_score:
+            self.high_score = self.score
+            save_high_score(self.high_score)
+
     def end_game(self):
         """게임 오버 처리."""
         self.game_over = True
         self.set_spawn_timer(0)
-        if self.score > self.high_score:
-            self.high_score = self.score
-            save_high_score(self.high_score)
+        self.update_high_score()
 
     # ---------------- 그리기 ----------------
     def draw_text(self, text, font, color, **position):
@@ -218,6 +222,11 @@ class Game:
         while self.running:
             self.clock.tick(FPS)
             self.step()
+        # ESC·창 닫기로 게임 도중에 끝내도 그 판의 점수가 최고 점수보다 높으면 저장한다
+        try:
+            self.update_high_score()
+        except OSError:
+            pass  # 저장 파일을 쓸 수 없어도 종료는 막지 않는다
         pygame.quit()
 
 
